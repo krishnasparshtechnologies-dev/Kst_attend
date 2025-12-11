@@ -1,0 +1,19 @@
+{
+  "name": "@repo/eslint-config",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "library.js",
+    "next.js",
+    "react.js"
+  ],
+  "devDependencies": {
+    "eslint-config-turbo": "latest",
+    "eslint-config-prettier": "latest",
+    "eslint": "latest",
+    "eslint-plugin-only-warn": "latest",
+    "@typescript-eslint/eslint-plugin": "latest",
+    "@typescript-eslint/parser": "latest",
+    "@vercel/style-guide": "latest"
+  }
+}
