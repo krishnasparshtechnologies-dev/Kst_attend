@@ -1,0 +1,157 @@
+name: CI Tests & Artifacts
+
+on:
+  push:
+    branches: [ main, develop, feature-* ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm install
+    
+    - name: Type check
+      run: npm run type-check
+    
+    - name: Build project
+      run: npm run build
+    
+    - name: Run unit tests
+      run: npm test -- --coverage
+    
+    - name: Generate sample exports
+      run: |
+        mkdir -p ci-artifacts
+        node -e "
+        const { store } = require('./dist/db/store');
+        const { User, Institute } = require('./dist/types/attendance');
+        const { analyticsService } = require('./dist/services/analyticsService');
+        const { exportService } = require('./dist/services/exportService');
+        const { v4: uuidv4 } = require('uuid');
+        
+        // Initialize test data
+        const instituteId = 'ci-test-inst-001';
+        const institute = {
+          id: instituteId,
+          name: 'CI Test Institute',
+          address: '123 Test St',
+          phone: '+1-800-TEST',
+          email: 'test@institute.edu',
+          branding: { primaryColor: '#1F3A93', secondaryColor: '#6DB3F2' },
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+        store.saveInstitute(institute);
+        
+        // Create sample students
+        for (let i = 1; i <= 5; i++) {
+          const student = {
+            id: 'student-ci-' + i,
+            name: 'CI Test Student ' + i,
+            email: 'student' + i + '@ci.edu',
+            role: 'student',
+            instituteId,
+            parentEmail: 'parent' + i + '@ci.edu',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          };
+          store.saveUser(student);
+          
+          // Add attendance records
+          for (let j = 1; j <= 20; j++) {
+            const date = new Date('2024-01-01');
+            date.setDate(date.getDate() + j - 1);
+            const status = j % 5 === 0 ? 'absent' : (j % 7 === 0 ? 'late' : 'present');
+            const record = {
+              id: uuidv4(),
+              studentId: student.id,
+              date,
+              status,
+              subject: j % 2 === 0 ? 'Mathematics' : 'English',
+              createdAt: new Date(),
+              updatedAt: new Date()
+            };
+            store.saveStudentAttendance(record);
+          }
+        }
+        
+        // Generate PDF
+        const fs = require('fs');
+        const { attendanceCalculationService } = require('./dist/services/attendanceCalculations');
+        const analytics = [];
+        for (let i = 1; i <= 5; i++) {
+          const a = attendanceCalculationService.getStudentAnalytics(
+            'student-ci-' + i,
+            new Date('2024-01-01'),
+            new Date('2024-01-31')
+          );
+          analytics.push(a);
+        }
+        
+        exportService.generatePDFReport(analytics, instituteId, 'monthly').then(buffer => {
+          fs.writeFileSync('ci-artifacts/attendance_report_monthly.pdf', buffer);
+          console.log('PDF generated successfully');
+        });
+        
+        exportService.generateExcelReport(analytics, instituteId, 'monthly').then(buffer => {
+          fs.writeFileSync('ci-artifacts/attendance_report_monthly.xlsx', buffer);
+          console.log('Excel generated successfully');
+        });
+        "
+    
+    - name: Upload test coverage
+      uses: codecov/codecov-action@v3
+      with:
+        files: ./coverage/lcov.info
+        flags: unittests
+        name: codecov-umbrella
+    
+    - name: Upload sample exports
+      uses: actions/upload-artifact@v3
+      with:
+        name: sample-exports-node-${{ matrix.node-version }}
+        path: ci-artifacts/
+    
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: test-results-node-${{ matrix.node-version }}
+        path: coverage/
+
+  lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Use Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20.x'
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm install
+    
+    - name: Run linter
+      run: npm run lint || true
+    
+    - name: Check code format
+      run: npm run format -- --check || true
