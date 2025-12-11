@@ -1,0 +1,41 @@
+import mongoose, { Document, Schema } from 'mongoose';
+
+export interface IPermission extends Document {
+  name: string;
+  description: string;
+  resource: string;
+  action: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const permissionSchema = new Schema<IPermission>(
+  {
+    name: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    description: {
+      type: String,
+      required: true,
+    },
+    resource: {
+      type: String,
+      required: true,
+    },
+    action: {
+      type: String,
+      required: true,
+      enum: ['create', 'read', 'update', 'delete', 'manage'],
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+permissionSchema.index({ resource: 1, action: 1 });
+
+export const Permission = mongoose.model<IPermission>('Permission', permissionSchema);
