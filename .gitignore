@@ -1,0 +1,31 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Next.js
+.next/
+out/
+
+# NestJS
+dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+.env
+
+# Misc
+.DS_Store
+*.log
+.turbo
+coverage/
+
+# Prisma
+/packages/database/prisma/migrations/
+
+# Environment variables
+.env*.local
